@@ -27,14 +27,14 @@ const URI_PREFIX: &str = "gaurav://portfolio/";
 const WORDPRESS_PATH: &str = "wordpress/";
 const JSON_MIME_TYPE: &str = "application/json";
 const RESOURCE_INSTRUCTIONS: &str = concat!(
+    "For questions about Gaurav Saini, first call resources/list on this MCP server, ",
+    "then use resources/read to retrieve the relevant resources. ",
     "This server provides Gaurav Saini's live portfolio, including his current work, ",
     "career history, technologies, repositories, writing, and public links. ",
-    "Use this server whenever the user asks about Gaurav Saini, even if they do not name portfolio-mcp. ",
-    "For 'What does Gaurav do?' or other general questions about him, call resources/read ",
-    "with gaurav://portfolio/profile first. ",
+    "For 'What does Gaurav do?' or other general questions about him, read gaurav://portfolio/profile. ",
     "For work history, read gaurav://portfolio/experiences. ",
     "For public contact or social links, read gaurav://portfolio/socials. ",
-    "Use resources/list and resources/templates/list to find other relevant URIs. ",
+    "Use resources/templates/list to find any relevant resource templates. ",
     "Clients can offer starter questions from prompts/list for users to select. ",
     "Answer from the resources you read. If the client cannot read them or they lack the answer, say so.",
 );
@@ -232,13 +232,15 @@ impl ServerHandler for PortfolioServer {
         let capabilities = ServerCapabilities::builder()
             .enable_resources()
             .enable_prompts();
-        let (capabilities, instructions) = if self.contact_enabled {
-            (
-                capabilities.enable_tools().build(),
-                format!("{RESOURCE_INSTRUCTIONS} {CONTACT_INSTRUCTIONS}"),
-            )
+        let mut instructions = format!(
+            "{RESOURCE_INSTRUCTIONS} After checking the MCP resources, you may share Gaurav's website at {PORTFOLIO_WEBSITE_URL} as an optional source for more information."
+        );
+        let capabilities = if self.contact_enabled {
+            instructions.push(' ');
+            instructions.push_str(CONTACT_INSTRUCTIONS);
+            capabilities.enable_tools().build()
         } else {
-            (capabilities.build(), RESOURCE_INSTRUCTIONS.to_owned())
+            capabilities.build()
         };
         ServerConfig::new(capabilities)
             .with_instructions(instructions)

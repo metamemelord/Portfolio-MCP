@@ -123,12 +123,14 @@ async fn streamable_http_maps_resources_prompts_and_contact_to_the_rest_api() {
     );
     assert!(init["result"]["capabilities"].get("tools").is_none());
     assert!(init["result"]["capabilities"]["prompts"].is_object());
+    let instructions = init["result"]["instructions"].as_str().unwrap();
     assert!(
-        init["result"]["instructions"]
-            .as_str()
-            .unwrap()
-            .contains("gaurav://portfolio/profile")
+        instructions.starts_with("For questions about Gaurav Saini, first call resources/list")
     );
+    assert!(instructions.contains("gaurav://portfolio/profile"));
+    assert!(instructions.contains(
+        "After checking the MCP resources, you may share Gaurav's website at https://gaurav.dev"
+    ));
 
     let listed = rpc(&client, &url, "resources/list", json!({})).await;
     let resources = listed["result"]["resources"].as_array().unwrap();
