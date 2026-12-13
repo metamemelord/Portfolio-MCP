@@ -65,24 +65,24 @@ Set the following deployment settings as repository secrets.
 
 The GitHub Actions deployment accepts MCP clients that omit the `Origin` header from any network that can reach the public endpoint. Browser clients that send `Origin` need a deployment configured with their exact origins.
 
-## Resources
+## Portfolio tools and resources
 
-Resources return live JSON from the corresponding public REST endpoint. The authenticated administration routes are outside the server's scope.
+Read-only tools and MCP resources return live JSON from the public GET endpoints in the [Swagger spec](https://gaurav.dev/swaggerui/doc.json). The profile includes public contact details, and the socials endpoint lists public profiles and handles. The authenticated administration routes are outside the server's scope.
 
-The server tells MCP clients to use resources for all portfolio questions. For “What does Gaurav do?”, read `gaurav://portfolio/profile` first and use `gaurav://portfolio/experiences` for more detail. The client must support reading resources and supplying them to the model. If it offers a resource picker, attach the relevant resources there.
+ChatGPT discovers the portfolio tools through `tools/list`. After deploying an update, refresh the connection from the plugin's detail page in ChatGPT, then select it in a chat and ask “What does Gaurav do?” The server also supports `resources/list` and `resources/read` for clients with native resource access.
 
-| MCP URI | REST endpoint |
-| --- | --- |
-| `gaurav://portfolio/profile` | `GET /api/profile` |
-| `gaurav://portfolio/experiences` | `GET /api/experiences` |
-| `gaurav://portfolio/socials` | `GET /api/socials` |
-| `gaurav://portfolio/technologies` | `GET /api/technologies` |
-| `gaurav://portfolio/repos` | `GET /api/repos` |
-| `gaurav://portfolio/blogs` | `GET /api/blogs` |
-| `gaurav://portfolio/wordpress` | `GET /api/wordpress` |
-| `gaurav://portfolio/wordpress/{id}` | `GET /api/wordpress/{id}` |
+| MCP tool | MCP resource URI | REST endpoint |
+| --- | --- | --- |
+| `get_gaurav_profile` | `gaurav://portfolio/profile` | `GET /api/profile` |
+| `get_gaurav_experience` | `gaurav://portfolio/experiences` | `GET /api/experiences` |
+| `get_gaurav_socials` | `gaurav://portfolio/socials` | `GET /api/socials` |
+| `get_gaurav_technologies` | `gaurav://portfolio/technologies` | `GET /api/technologies` |
+| `get_gaurav_projects` | `gaurav://portfolio/repos` | `GET /api/repos` |
+| `get_gaurav_blogs` | `gaurav://portfolio/blogs` | `GET /api/blogs` |
+| `get_gaurav_wordpress_posts` | `gaurav://portfolio/wordpress` | `GET /api/wordpress` |
+| `get_gaurav_wordpress_post` | `gaurav://portfolio/wordpress/{id}` | `GET /api/wordpress/{id}` |
 
-The WordPress post template takes a positive integer ID, such as `gaurav://portfolio/wordpress/1`.
+The WordPress post tool takes a positive integer `id`. The corresponding resource URI for ID `1` is `gaurav://portfolio/wordpress/1`.
 
 ## Prompts
 
@@ -101,7 +101,7 @@ Choose a starter question from your MCP client's prompt picker or slash-command 
 
 ## Contact Gaurav
 
-The server enables `contact_gaurav` by default. Set `MCP_ENABLE_CONTACT=false` when starting the server to serve only resources and prompts. Use an authenticated reverse proxy when exposing an email-enabled HTTP instance externally.
+The server enables `contact_gaurav` by default. Set `MCP_ENABLE_CONTACT=false` when starting the server to serve read-only tools, resources, and prompts. Use an authenticated reverse proxy when exposing an email-enabled HTTP instance externally.
 
 Invoke the tool only when the user explicitly requests delivery and supplies their full name as `username`, a valid reply `email` and a plain-text `message`. The server shows those details in an MCP form elicitation prompt and sends the email only after the client returns an accepted form with approval selected. The client must support interactive form elicitation on an MCP version through `2025-11-25`. HTTP uses sessions when contact is enabled.
 

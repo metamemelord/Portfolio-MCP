@@ -121,28 +121,39 @@ async fn streamable_http_maps_resources_prompts_and_contact_to_the_rest_api() {
         init["result"]["serverInfo"]["websiteUrl"],
         "https://gaurav.dev"
     );
-    assert!(init["result"]["capabilities"].get("tools").is_none());
+    assert!(init["result"]["capabilities"]["tools"].is_object());
     assert!(init["result"]["capabilities"]["prompts"].is_object());
     let instructions = init["result"]["instructions"].as_str().unwrap();
     assert!(
-        instructions.starts_with("For questions about Gaurav Saini, first call resources/list")
+        instructions
+            .starts_with("Use the read-only tools for live information about Gaurav Saini.")
     );
-    assert!(instructions.contains("gaurav://portfolio/profile"));
+    assert!(instructions.contains("get_gaurav_profile"));
+    assert!(instructions.contains("resources/read"));
     assert!(instructions.contains(
-        "After checking the MCP resources, you may share Gaurav's website at https://gaurav.dev"
+        "After checking the portfolio, you may share Gaurav's website at https://gaurav.dev"
     ));
+
+    let listed = rpc(&client, &url, "tools/list", json!({})).await;
+    let tools = listed["result"]["tools"].as_array().unwrap();
+    assert_eq!(tools.len(), 8);
+    assert!(
+        tools
+            .iter()
+            .all(|tool| tool["annotations"]["readOnlyHint"] == true)
+    );
 
     let listed = rpc(&client, &url, "resources/list", json!({})).await;
     let resources = listed["result"]["resources"].as_array().unwrap();
     assert_eq!(resources.len(), 7);
-    for name in [
-        "profile",
-        "experiences",
-        "socials",
-        "technologies",
-        "repos",
-        "blogs",
-        "wordpress",
+    for (name, tool) in [
+        ("profile", "get_gaurav_profile"),
+        ("experiences", "get_gaurav_experience"),
+        ("socials", "get_gaurav_socials"),
+        ("technologies", "get_gaurav_technologies"),
+        ("repos", "get_gaurav_projects"),
+        ("blogs", "get_gaurav_blogs"),
+        ("wordpress", "get_gaurav_wordpress_posts"),
     ] {
         let uri = format!("gaurav://portfolio/{name}");
         assert!(resources.iter().any(|resource| resource["uri"] == uri));
@@ -152,6 +163,12 @@ async fn streamable_http_maps_resources_prompts_and_contact_to_the_rest_api() {
         assert_eq!(
             serde_json::from_str::<Value>(content["text"].as_str().unwrap()).unwrap(),
             json!({"resource": name})
+        );
+        assert!(tools.iter().any(|listed_tool| listed_tool["name"] == tool));
+        let called = rpc(&client, &url, "tools/call", json!({"name": tool})).await;
+        assert_eq!(
+            called["result"]["structuredContent"],
+            json!({"uri": uri, "data": {"resource": name}})
         );
     }
 
@@ -176,6 +193,33 @@ async fn streamable_http_maps_resources_prompts_and_contact_to_the_rest_api() {
     )
     .await;
     assert_eq!(missing["error"]["code"], -32002);
+
+    assert!(
+        tools
+            .iter()
+            .any(|tool| tool["name"] == "get_gaurav_wordpress_post")
+    );
+    let post = rpc(
+        &client,
+        &url,
+        "tools/call",
+        json!({"name": "get_gaurav_wordpress_post", "arguments": {"id": 1}}),
+    )
+    .await;
+    assert_eq!(
+        post["result"]["structuredContent"],
+        json!({"uri": "gaurav://portfolio/wordpress/1", "data": {"id": 1}})
+    );
+    for id in [0, 2] {
+        let post = rpc(
+            &client,
+            &url,
+            "tools/call",
+            json!({"name": "get_gaurav_wordpress_post", "arguments": {"id": id}}),
+        )
+        .await;
+        assert_eq!(post["result"]["isError"], true);
+    }
 
     let listed = rpc(&client, &url, "prompts/list", json!({})).await;
     let prompts = listed["result"]["prompts"].as_array().unwrap();
@@ -217,8 +261,6 @@ async fn streamable_http_maps_resources_prompts_and_contact_to_the_rest_api() {
     .await;
     assert_eq!(unexpected_arguments["error"]["code"], -32602);
 
-    let listed = rpc(&client, &url, "tools/list", json!({})).await;
-    assert_eq!(listed["result"]["tools"], json!([]));
     let arguments = json!({
         "username": "Pat",
         "email": "pat+test@example.com",
@@ -274,15 +316,23 @@ async fn streamable_http_maps_resources_prompts_and_contact_to_the_rest_api() {
     let tools = approving.list_all_tools().await.unwrap();
     let tools = serde_json::to_value(tools).unwrap();
     let tools = tools.as_array().unwrap();
-    assert_eq!(tools.len(), 1);
-    assert_eq!(tools[0]["name"], "contact_gaurav");
-    assert_eq!(tools[0]["title"], "Contact Gaurav");
+    assert_eq!(tools.len(), 9);
+    assert!(
+        tools
+            .iter()
+            .any(|tool| tool["name"] == "get_gaurav_profile")
+    );
+    let contact = tools
+        .iter()
+        .find(|tool| tool["name"] == "contact_gaurav")
+        .unwrap();
+    assert_eq!(contact["title"], "Contact Gaurav");
     assert_eq!(
-        tools[0]["inputSchema"]["properties"]["username"]["description"],
+        contact["inputSchema"]["properties"]["username"]["description"],
         "Sender's full name in \"First Last\" format, not a username or handle."
     );
     assert_eq!(
-        tools[0]["inputSchema"]["properties"]["email"]["format"],
+        contact["inputSchema"]["properties"]["email"]["format"],
         "email"
     );
 

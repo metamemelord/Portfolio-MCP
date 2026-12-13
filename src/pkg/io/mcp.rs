@@ -16,6 +16,7 @@ use rmcp::{
     tool, tool_handler, tool_router,
 };
 use serde::Deserialize;
+use serde_json::{Value, json};
 
 use super::external::portfolio_api::{PortfolioApi, PortfolioError};
 use crate::pkg::domain::models::{
@@ -27,16 +28,12 @@ const URI_PREFIX: &str = "gaurav://portfolio/";
 const WORDPRESS_PATH: &str = "wordpress/";
 const JSON_MIME_TYPE: &str = "application/json";
 const RESOURCE_INSTRUCTIONS: &str = concat!(
-    "For questions about Gaurav Saini, first call resources/list on this MCP server, ",
-    "then use resources/read to retrieve the relevant resources. ",
-    "This server provides Gaurav Saini's live portfolio, including his current work, ",
-    "career history, technologies, repositories, writing, and public links. ",
-    "For 'What does Gaurav do?' or other general questions about him, read gaurav://portfolio/profile. ",
-    "For work history, read gaurav://portfolio/experiences. ",
-    "For public contact or social links, read gaurav://portfolio/socials. ",
-    "Use resources/templates/list to find any relevant resource templates. ",
+    "Use the read-only tools for live information about Gaurav Saini. ",
+    "Use get_gaurav_profile for an overview, current role, or public contact details, and get_gaurav_socials for public links. ",
+    "Use get_gaurav_experience for work history, get_gaurav_projects for repositories, get_gaurav_technologies for skills and technologies, and get_gaurav_blogs or get_gaurav_wordpress_posts for writing. ",
+    "Clients with native resource support can also discover and read the same data with resources/list, resources/templates/list, and resources/read. ",
     "Clients can offer starter questions from prompts/list for users to select. ",
-    "Answer from the resources you read. If the client cannot read them or they lack the answer, say so.",
+    "Answer from the portfolio data. If a detail is missing, say so.",
 );
 const CONTACT_INSTRUCTIONS: &str = "Invoke contact_gaurav only after the user explicitly asks to send Gaurav an email or message and supplies their name, reply email, and message body. Asking about Gaurav or how to contact him is an information request. The client must ask the user to review and approve the email when prompted.";
 
@@ -116,6 +113,14 @@ pub struct PortfolioServer {
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
+struct WordpressPostParams {
+    /// Positive integer ID used by the portfolio API.
+    #[schemars(range(min = 1))]
+    id: i64,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct ContactParams {
     /// Sender's full name in "First Last" format, not a username or handle.
     #[schemars(length(min = 1))]
@@ -139,10 +144,12 @@ rmcp::elicit_safe!(ContactApproval);
 #[tool_router]
 impl PortfolioServer {
     pub fn new(api: PortfolioApi) -> Self {
+        let mut tool_router = Self::tool_router();
+        tool_router.remove_route("contact_gaurav");
         Self {
             api,
             contact_enabled: false,
-            tool_router: ToolRouter::new(),
+            tool_router,
         }
     }
 
@@ -156,21 +163,115 @@ impl PortfolioServer {
         self.contact_enabled
     }
 
-    async fn read_portfolio_resource(&self, uri: String) -> Result<ResourceContents, ErrorData> {
-        let path = resource_path(&uri)?;
-        let body = self.api.read(path).await.map_err(|error| match error {
+    async fn read_portfolio_data(&self, uri: &str) -> Result<String, ErrorData> {
+        let path = resource_path(uri)?;
+        self.api.read(path).await.map_err(|error| match error {
             PortfolioError::Status(StatusCode::NOT_FOUND) => {
                 ErrorData::resource_not_found("Resource not found.", None)
             }
             error => ErrorData::internal_error(error.to_string(), None),
-        })?;
+        })
+    }
+
+    async fn read_portfolio_resource(&self, uri: String) -> Result<ResourceContents, ErrorData> {
+        let body = self.read_portfolio_data(&uri).await?;
         Ok(ResourceContents::text(body, uri).with_mime_type(JSON_MIME_TYPE))
+    }
+
+    async fn portfolio_tool_result(&self, path: &str) -> CallToolResult {
+        let uri = format!("{URI_PREFIX}{path}");
+        let body = match self.read_portfolio_data(&uri).await {
+            Ok(body) => body,
+            Err(error) => return CallToolResult::error(vec![ContentBlock::text(error.message)]),
+        };
+        match serde_json::from_str::<Value>(&body) {
+            Ok(data) => CallToolResult::structured(json!({"uri": uri, "data": data})),
+            Err(_) => CallToolResult::error(vec![ContentBlock::text(
+                "The portfolio response could not be represented as structured JSON.",
+            )]),
+        }
+    }
+
+    #[tool(
+        title = "Get Gaurav Saini's Profile",
+        description = "Get Gaurav Saini's public profile. Use this for an introduction, his current role, location, and the email address or phone number he publishes.",
+        annotations(read_only_hint = true, open_world_hint = true)
+    )]
+    async fn get_gaurav_profile(&self) -> CallToolResult {
+        self.portfolio_tool_result("profile").await
+    }
+
+    #[tool(
+        title = "Get Gaurav Saini's Work Experience",
+        description = "Get Gaurav Saini's work experience. Use this for his career history, employers, past roles, responsibilities, and dates.",
+        annotations(read_only_hint = true, open_world_hint = true)
+    )]
+    async fn get_gaurav_experience(&self) -> CallToolResult {
+        self.portfolio_tool_result("experiences").await
+    }
+
+    #[tool(
+        title = "Get Gaurav Saini's Social Links",
+        description = "Get Gaurav Saini's public social and professional profiles. Use this to find his handles, profile links, or ways to reach him on those platforms.",
+        annotations(read_only_hint = true, open_world_hint = true)
+    )]
+    async fn get_gaurav_socials(&self) -> CallToolResult {
+        self.portfolio_tool_result("socials").await
+    }
+
+    #[tool(
+        title = "Get Gaurav Saini's Technologies and Skills",
+        description = "Get the technologies Gaurav Saini lists on his portfolio. Use this for questions about his technical skills, programming languages, frameworks, and tools.",
+        annotations(read_only_hint = true, open_world_hint = true)
+    )]
+    async fn get_gaurav_technologies(&self) -> CallToolResult {
+        self.portfolio_tool_result("technologies").await
+    }
+
+    #[tool(
+        title = "Get Gaurav Saini's Projects",
+        description = "Get Gaurav Saini's public GitHub repositories. Use this to find projects he has published, their descriptions, and repository links.",
+        annotations(read_only_hint = true, open_world_hint = true)
+    )]
+    async fn get_gaurav_projects(&self) -> CallToolResult {
+        self.portfolio_tool_result("repos").await
+    }
+
+    #[tool(
+        title = "Get Gaurav Saini's Portfolio Blog Posts",
+        description = "Get the public posts from Gaurav Saini's portfolio blog. Use this to find articles or learn what he has written about.",
+        annotations(read_only_hint = true, open_world_hint = true)
+    )]
+    async fn get_gaurav_blogs(&self) -> CallToolResult {
+        self.portfolio_tool_result("blogs").await
+    }
+
+    #[tool(
+        title = "List Gaurav Saini's WordPress Posts",
+        description = "Get the public posts from Gaurav Saini's WordPress blog. Use this to browse his WordPress writing.",
+        annotations(read_only_hint = true, open_world_hint = true)
+    )]
+    async fn get_gaurav_wordpress_posts(&self) -> CallToolResult {
+        self.portfolio_tool_result("wordpress").await
+    }
+
+    #[tool(
+        title = "Get a Gaurav Saini WordPress Post",
+        description = "Get one public WordPress post by its positive integer ID in the portfolio API.",
+        annotations(read_only_hint = true, open_world_hint = true)
+    )]
+    async fn get_gaurav_wordpress_post(
+        &self,
+        Parameters(params): Parameters<WordpressPostParams>,
+    ) -> CallToolResult {
+        self.portfolio_tool_result(&format!("{WORDPRESS_PATH}{}", params.id))
+            .await
     }
 
     #[tool(
         name = "contact_gaurav",
         title = "Contact Gaurav",
-        description = "Send an email directly to Gaurav after user approval. ONLY invoke this tool when the user explicitly asks to send a message or email to Gaurav AND has provided their name, email address, and message body. For all information requests, including how to contact Gaurav, read the portfolio resources.",
+        description = "Send an email directly to Gaurav after user approval. ONLY invoke this tool when the user explicitly asks to send a message or email to Gaurav AND has provided their name, email address, and message body. Use get_gaurav_profile or get_gaurav_socials for public contact information.",
         annotations(
             read_only_hint = false,
             destructive_hint = true,
@@ -231,17 +332,16 @@ impl ServerHandler for PortfolioServer {
     fn get_info(&self) -> ServerConfig {
         let capabilities = ServerCapabilities::builder()
             .enable_resources()
-            .enable_prompts();
+            .enable_prompts()
+            .enable_tools()
+            .build();
         let mut instructions = format!(
-            "{RESOURCE_INSTRUCTIONS} After checking the MCP resources, you may share Gaurav's website at {PORTFOLIO_WEBSITE_URL} as an optional source for more information."
+            "{RESOURCE_INSTRUCTIONS} After checking the portfolio, you may share Gaurav's website at {PORTFOLIO_WEBSITE_URL} as an optional source for more information."
         );
-        let capabilities = if self.contact_enabled {
+        if self.contact_enabled {
             instructions.push(' ');
             instructions.push_str(CONTACT_INSTRUCTIONS);
-            capabilities.enable_tools().build()
-        } else {
-            capabilities.build()
-        };
+        }
         ServerConfig::new(capabilities)
             .with_instructions(instructions)
             .with_server_info(
