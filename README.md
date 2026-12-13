@@ -22,6 +22,8 @@ Set `PORTFOLIO_URL` to change the upstream portfolio service root. The server ap
 
 Set `AXIOM_LOG_INGEST_TOKEN`, `AXIOM_LOG_INGEST_LOGSPACE`, and optionally `AXIOM_LOG_INGEST_URL` to send structured HTTP request logs to Axiom. The events use `source: "axum"`, scope and service name `portfolio-mcp`.
 
+`AXIOM_LOG_INGEST_URL` accepts an Axiom edge base URL or a full ingest URL. The `/v1/logs` and `/v1/ingest/<dataset>/logs` endpoints receive OpenTelemetry logs over HTTP as JSON.
+
 ## ARM64 Docker image
 
 Build an ARM64 image locally:
