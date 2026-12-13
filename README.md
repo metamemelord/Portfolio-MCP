@@ -96,13 +96,15 @@ Choose a starter question from your MCP client's prompt picker or slash-command 
 | `gaurav_technology_stack` | Technologies and work experience |
 | `gaurav_writing` | Portfolio and WordPress blogs |
 | `gaurav_public_links` | Public profiles and links |
-| `gaurav_contact_options` | Public contact channels |
+| `gaurav_contact_options` | Profile and public links |
 | `gaurav_draft_message` | Profile |
 
 ## Contact Gaurav
 
 The server enables `contact_gaurav` by default. Set `MCP_ENABLE_CONTACT=false` when starting the server to serve read-only tools, resources, and prompts. Use an authenticated reverse proxy when exposing an email-enabled HTTP instance externally.
 
-Invoke the tool only when the user explicitly requests delivery and supplies their full name as `username`, a valid reply `email` and a plain-text `message`. The server shows those details in an MCP form elicitation prompt and sends the email only after the client returns an accepted form with approval selected. The client must support interactive form elicitation on an MCP version through `2025-11-25`. HTTP uses sessions when contact is enabled.
+Try answering questions about Gaurav in chat using the read-only tools first. When asked how to contact Gaurav, show his published contact details and public links, and mention that users can email him directly through MCP when `contact_gaurav` is enabled. When the user wants to reach out or pass along a question, ask for any missing sender details or clarify what they want to convey, and draft the message from their request if needed.
+
+The tool takes the sender's full name as `username`, a valid reply `email` and a plain-text `message`. The server shows those details in an MCP form elicitation prompt and sends the email only after the client returns an accepted form with approval selected. The client must support interactive form elicitation on an MCP version through `2025-11-25`. HTTP uses sessions when contact is enabled.
 
 Run `cargo test --locked` to check resource reads and the email approval flow against a local upstream.

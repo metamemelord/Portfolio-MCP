@@ -11,7 +11,7 @@ use rmcp::{
     ClientHandler, ErrorData, RoleClient, ServiceExt,
     model::{
         CallToolRequestParams, ClientCapabilities, ClientConfig, ElicitRequestParams, ElicitResult,
-        ElicitationAction, Implementation,
+        ElicitationAction, GetPromptRequestParams, Implementation,
     },
     service::RequestContext,
     transport::{
@@ -230,7 +230,7 @@ async fn streamable_http_maps_resources_prompts_and_contact_to_the_rest_api() {
         ("gaurav_technology_stack", &["technologies", "experiences"]),
         ("gaurav_writing", &["blogs", "wordpress"]),
         ("gaurav_public_links", &["socials"]),
-        ("gaurav_contact_options", &["socials"]),
+        ("gaurav_contact_options", &["profile", "socials"]),
         ("gaurav_draft_message", &["profile"]),
     ];
     assert_eq!(prompts.len(), expected_prompts.len());
@@ -241,6 +241,10 @@ async fn streamable_http_maps_resources_prompts_and_contact_to_the_rest_api() {
         assert_eq!(messages.len(), resources.len() + 1);
         assert_eq!(messages[0]["role"], "user");
         assert_eq!(messages[0]["content"]["type"], "text");
+        if name == "gaurav_contact_options" {
+            let question = messages[0]["content"]["text"].as_str().unwrap();
+            assert!(!question.contains("contact_gaurav"));
+        }
         for (message, resource) in messages[1..].iter().zip(resources) {
             assert_eq!(message["content"]["type"], "resource");
             let embedded = &message["content"]["resource"];
@@ -313,6 +317,15 @@ async fn streamable_http_maps_resources_prompts_and_contact_to_the_rest_api() {
         .serve(transport())
         .await
         .unwrap();
+    let prompt = approving
+        .get_prompt(GetPromptRequestParams::new("gaurav_contact_options"))
+        .await
+        .unwrap();
+    let prompt = serde_json::to_value(prompt).unwrap();
+    let question = prompt["messages"][0]["content"]["text"].as_str().unwrap();
+    assert!(question.contains("send him an email directly through this MCP connection"));
+    assert!(question.contains("review and approve the email before it is sent"));
+    assert!(received.lock().await.is_empty());
     let tools = approving.list_all_tools().await.unwrap();
     let tools = serde_json::to_value(tools).unwrap();
     let tools = tools.as_array().unwrap();
