@@ -94,7 +94,7 @@ Choose a starter question from your MCP client's prompt picker or slash-command 
 | `gaurav_work_history` | Work experience |
 | `gaurav_projects` | Repositories and technologies |
 | `gaurav_technology_stack` | Technologies and work experience |
-| `gaurav_writing` | Portfolio and WordPress blogs |
+| `gaurav_writing` | Professional posts on Medium, personal posts on WordPress, and the Medium profile link from socials |
 | `gaurav_public_links` | Public profiles and links |
 | `gaurav_contact_options` | Profile and public links |
 | `gaurav_draft_message` | Profile |

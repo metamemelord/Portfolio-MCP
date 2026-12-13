@@ -228,7 +228,7 @@ async fn streamable_http_maps_resources_prompts_and_contact_to_the_rest_api() {
         ("gaurav_work_history", &["experiences"]),
         ("gaurav_projects", &["repos", "technologies"]),
         ("gaurav_technology_stack", &["technologies", "experiences"]),
-        ("gaurav_writing", &["blogs", "wordpress"]),
+        ("gaurav_writing", &["blogs", "wordpress", "socials"]),
         ("gaurav_public_links", &["socials"]),
         ("gaurav_contact_options", &["profile", "socials"]),
         ("gaurav_draft_message", &["profile"]),

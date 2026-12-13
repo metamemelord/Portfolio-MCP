@@ -31,7 +31,8 @@ const RESOURCE_INSTRUCTIONS: &str = concat!(
     "Use the read-only tools for live information about Gaurav Saini. ",
     "Start with get_gaurav_profile for questions like 'Who is Gaurav?', 'Tell me about Gaurav', or 'What does Gaurav do?'. It also covers his location and public contact details. Use get_gaurav_socials for public profiles and handles. ",
     "For 'How can I contact Gaurav?', use both get_gaurav_profile and get_gaurav_socials to list his published contact details and all public profile links. ",
-    "Use get_gaurav_experience for work history, get_gaurav_projects for repositories, get_gaurav_technologies for skills and technologies, and get_gaurav_blogs or get_gaurav_wordpress_posts for writing. ",
+    "Use get_gaurav_experience for work history, get_gaurav_projects for repositories, and get_gaurav_technologies for skills and technologies. ",
+    "When asked about Gaurav's blogs, tell the user that he writes personal blog posts on WordPress and professional blog posts on Medium. Use get_gaurav_wordpress_posts for personal posts and get_gaurav_blogs for professional posts listed in his portfolio. Use get_gaurav_socials to find his Medium profile link. ",
     "Clients with native resource support can also discover and read the same data with resources/list, resources/templates/list, and resources/read. ",
     "Clients can offer starter questions from prompts/list for users to select. ",
     "Answer from the portfolio data. If a detail is missing, say so.",
@@ -84,9 +85,9 @@ const PORTFOLIO_PROMPTS: &[PortfolioPrompt] = &[
     PortfolioPrompt {
         name: "gaurav_writing",
         title: "What has Gaurav written?",
-        description: "Find a few starting points in Gaurav's portfolio and WordPress blogs.",
-        question: "Suggest up to three articles to start with from Gaurav Saini's writing. Give each title, link if available, and a brief reason to read it based on the published summary or topic.",
-        resources: &["blogs", "wordpress"],
+        description: "Explore Gaurav's professional writing on Medium and personal writing on WordPress.",
+        question: "Tell the user that Gaurav Saini writes personal posts on WordPress and professional posts on Medium. If the user is looking for professional or technical posts, share his Medium profile link from the socials resource if it is available. If the user wants personal posts or general recommendations, suggest up to three relevant articles. For each article, include its title, a link if available, and a brief reason to read it based on the published summary or topic. If the user's preference is unclear, ask what kind of writing they are looking for.",
+        resources: &["blogs", "wordpress", "socials"],
     },
     PortfolioPrompt {
         name: "gaurav_public_links",
@@ -245,8 +246,8 @@ impl PortfolioServer {
     }
 
     #[tool(
-        title = "Get Gaurav Saini's Portfolio Blog Posts",
-        description = "Find Gaurav Saini's public articles on his portfolio blog. Use this for 'What has Gaurav written?', 'Does he have a blog?', or to find articles by topic. Use get_gaurav_wordpress_posts to also browse his WordPress writing.",
+        title = "Get Gaurav Saini's Professional Blog Posts",
+        description = "Find Gaurav Saini's professional Medium posts listed in his portfolio. Use get_gaurav_socials for his Medium profile link and get_gaurav_wordpress_posts for his personal blog posts.",
         annotations(read_only_hint = true, open_world_hint = true)
     )]
     async fn get_gaurav_blogs(&self) -> CallToolResult {
@@ -255,7 +256,7 @@ impl PortfolioServer {
 
     #[tool(
         title = "List Gaurav Saini's WordPress Posts",
-        description = "List Gaurav Saini's public WordPress posts. Use this for 'What has Gaurav published on WordPress?' or to find a WordPress post by title or topic and look up its ID.",
+        description = "List the public posts from Gaurav Saini's personal blog on WordPress. Use this to browse his personal writing or find a post's ID by title or topic. Use get_gaurav_blogs for his professional writing on Medium and get_gaurav_socials for his Medium profile link.",
         annotations(read_only_hint = true, open_world_hint = true)
     )]
     async fn get_gaurav_wordpress_posts(&self) -> CallToolResult {
@@ -264,7 +265,7 @@ impl PortfolioServer {
 
     #[tool(
         title = "Get a Gaurav Saini WordPress Post",
-        description = "Read or summarize a specific public WordPress post by Gaurav Saini using its positive integer portfolio API ID. If you only know the title or topic, start with get_gaurav_wordpress_posts to find the ID.",
+        description = "Read or summarize a specific public post from Gaurav Saini's personal blog on WordPress using its positive integer portfolio API ID. If you only know the title or topic, start with get_gaurav_wordpress_posts to find the ID.",
         annotations(read_only_hint = true, open_world_hint = true)
     )]
     async fn get_gaurav_wordpress_post(

@@ -28,10 +28,10 @@ pub const PUBLIC_RESOURCES: &[PortfolioResource] = &[
     },
     PortfolioResource {
         name: "blogs",
-        description: "Visible posts from Gaurav's portfolio blog.",
+        description: "Gaurav's professional Medium posts listed in his portfolio.",
     },
     PortfolioResource {
         name: "wordpress",
-        description: "Posts from Gaurav's WordPress blog.",
+        description: "Posts from Gaurav's personal blog on WordPress.",
     },
 ];
