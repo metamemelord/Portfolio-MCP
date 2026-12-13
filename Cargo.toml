@@ -1,0 +1,24 @@
+[package]
+name = "portfolio-mcp"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.100"
+
+[[bin]]
+name = "portfolio-mcp"
+path = "src/cmd/portfolio-mcp.rs"
+
+[dependencies]
+axiom-rs = { version = "0.11.6", default-features = false, features = ["rustls-tls", "tokio"] }
+axum = "0.8"
+chrono = { version = "0.4", default-features = false, features = ["now"] }
+email_address = "0.2"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+rmcp = { version = "3.13", default-features = false, features = ["elicitation", "macros", "server", "transport-io", "transport-streamable-http-server"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal"] }
+
+[dev-dependencies]
+rmcp = { version = "3.13", default-features = false, features = ["transport-streamable-http-client-reqwest"] }

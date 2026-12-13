@@ -1,0 +1,113 @@
+name: Build and deploy Portfolio MCP ARM64
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portfolio-mcp-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  build:
+    name: Test and build ARM64
+    runs-on: ubuntu-24.04-arm
+    outputs:
+      image: ${{ steps.image.outputs.name }}:${{ steps.metadata.outputs.version }}-arm64
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6.0.3
+        with:
+          persist-credentials: false
+
+      - name: Run Rust tests
+        run: |
+          rustup update stable
+          cargo +stable test --locked
+
+      - name: Resolve image name
+        id: image
+        run: echo "name=${REGISTRY}/${GITHUB_REPOSITORY_OWNER,,}/portfolio-mcp" >> "$GITHUB_OUTPUT"
+
+      - name: Extract container metadata
+        id: metadata
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: type=raw,value=${{ github.event.repository.default_branch }}
+
+      - name: Log in to GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ secrets.GH_PACKAGE_USERNAME || github.repository_owner }}
+          password: ${{ secrets.GH_PACKAGE_PAT }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build ARM64 image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/arm64
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ steps.image.outputs.name }}:${{ steps.metadata.outputs.version }}-arm64
+          labels: ${{ steps.metadata.outputs.labels }}
+
+  deploy:
+    name: Deploy to ARM64 host
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Pull image and restart service
+        uses: appleboy/ssh-action@v1.2.5
+        env:
+          MCP_IMAGE: ${{ needs.build.outputs.image }}
+          GHCR_USERNAME: ${{ secrets.GH_PACKAGE_USERNAME || github.repository_owner }}
+          GHCR_TOKEN: ${{ secrets.GH_PACKAGE_PAT }}
+          EXTERNAL_PORT: ${{ secrets.CONTAINER_EXTERNAL_PORT }}
+          MCP_SERVER_PORT: ${{ secrets.CONTAINER_INTERNAL_PORT }}
+          MCP_ALLOWED_HOSTS: ${{ secrets.CONTAINER_MCP_ALLOWED_HOSTS }}
+          MCP_ENABLE_CONTACT: ${{ secrets.CONTAINER_MCP_ENABLE_CONTACT || 'true' }}
+          PORTFOLIO_URL: ${{ secrets.CONTAINER_PORTFOLIO_URL || 'https://gaurav.dev' }}
+          AXIOM_LOG_INGEST_TOKEN: ${{ secrets.CONTAINER_AXIOM_LOG_INGEST_TOKEN }}
+          AXIOM_LOG_INGEST_LOGSPACE: ${{ secrets.CONTAINER_AXIOM_LOG_INGEST_LOGSPACE }}
+          AXIOM_LOG_INGEST_URL: ${{ secrets.CONTAINER_AXIOM_LOG_INGEST_URL }}
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          passphrase: ${{ secrets.SSH_PASSPHRASE }}
+          envs: MCP_IMAGE,GHCR_USERNAME,GHCR_TOKEN,EXTERNAL_PORT,MCP_SERVER_PORT,MCP_ALLOWED_HOSTS,MCP_ENABLE_CONTACT,PORTFOLIO_URL,AXIOM_LOG_INGEST_TOKEN,AXIOM_LOG_INGEST_LOGSPACE,AXIOM_LOG_INGEST_URL
+          script: |
+            set -eu
+            : "${EXTERNAL_PORT:?Set CONTAINER_EXTERNAL_PORT}"
+            : "${MCP_SERVER_PORT:?Set CONTAINER_INTERNAL_PORT}"
+
+            auth_dir="$(mktemp -d)"
+            trap 'rm -f "$auth_dir/auth.json"; rmdir "$auth_dir"' EXIT
+            printf '%s\n' "$GHCR_TOKEN" | podman login --authfile "$auth_dir/auth.json" \
+              --username "$GHCR_USERNAME" --password-stdin ghcr.io
+            podman pull --authfile "$auth_dir/auth.json" "$MCP_IMAGE"
+            unset GHCR_TOKEN
+
+            systemctl --user stop portfolio_mcp.service
+            podman create --replace --name portfolio_mcp \
+              --publish "127.0.0.1:$EXTERNAL_PORT:$MCP_SERVER_PORT" \
+              --env MCP_SERVER_PORT --env MCP_ALLOWED_HOSTS \
+              --env MCP_ENABLE_CONTACT --env PORTFOLIO_URL \
+              --env AXIOM_LOG_INGEST_TOKEN --env AXIOM_LOG_INGEST_LOGSPACE \
+              --env AXIOM_LOG_INGEST_URL "$MCP_IMAGE"
+            systemctl --user start portfolio_mcp.service
+            systemctl --user is-active portfolio_mcp.service
